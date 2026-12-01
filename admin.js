@@ -304,10 +304,11 @@ function parseImagesArray(value) {
     return [];
 }
 
-function showToast(message) {
+function showToast(message, isError) {
     document.querySelector('.toast-notification')?.remove();
     const toast = document.createElement('div');
     toast.className = 'toast-notification';
+    if (isError) toast.style.background = '#B4443C';
     toast.textContent = message;
     document.body.appendChild(toast);
     setTimeout(() => toast.classList.add('show'), 30);
@@ -1788,12 +1789,62 @@ async function updateOrderStatus(orderId, newStatus) {
 
 async function applyStatusChange(orderId, newStatus, reason, notes) {
     const client = getSupabaseClient();
-    if (!client) return;
+    if (!client) return false;
 
     const order = adminOrders.find(
         item => Number(item.id) === Number(orderId)
     );
-    if (!order) return;
+    if (!order) return false;
+
+    // ✅ الشحن: دالة قاعدة البيانات بتتأكد إن الطلب "قيد التحضير" وبتغيّر الحالة
+    // وتخصم المخزون وتسجّل السجل في خطوة واحدة. لازم تتنادى قبل أي تغيير في الحالة.
+    if (newStatus === "shipped" && order.status === "preparing") {
+        try {
+            const { error } = await client.rpc("process_order_shipped", {
+                p_order_id: orderId
+            });
+            if (error) throw error;
+            showToast("تم شحن الطلب وخصم الكميات من المخزون ✅");
+        } catch (e) {
+            console.warn("Ship failed:", e);
+            showToast("⚠️ لم يتم الشحن: " + (e.message || "فشل خصم المخزون"), true);
+            await loadAdminOrders();
+            return false;
+        }
+        await loadAdminOrders();
+        updateDashboard();
+        await loadAdminProducts();
+        return true;
+    }
+
+    // ✅ تأكيد دفع إنستاباي من القائمة: نفس خطوات زر التأكيد (تأكيد الدفع ثم تسجيل الخزينة)
+    if (newStatus === "pending" && order.status === "payment_pending") {
+        try {
+            const { error } = await client.rpc("confirm_instapay_payment", {
+                p_order_id: orderId
+            });
+            if (error) throw error;
+        } catch (e) {
+            console.warn("Confirm payment failed:", e);
+            showToast("⚠️ لم يتم تأكيد الدفع: " + (e.message || "حدث خطأ"), true);
+            await loadAdminOrders();
+            return false;
+        }
+        try {
+            const { error: transError } = await client.rpc("record_order_payment", {
+                p_order_id: orderId,
+                p_wallet_type: "instapay"
+            });
+            if (transError) throw transError;
+            showToast("تم تأكيد الدفع وتسجيله في الخزينة ✅");
+        } catch (e) {
+            console.warn("Record payment failed:", e);
+            showToast("تم التأكيد ⚠️ لكن فشل تسجيل الحركة في الخزينة", true);
+        }
+        await loadAdminOrders();
+        updateDashboard();
+        return true;
+    }
 
     const historyEntry = {
         status: newStatus,
@@ -1846,77 +1897,83 @@ async function applyStatusChange(orderId, newStatus, reason, notes) {
             order.exchange_reason = reason;
         }
 
-                // ✅ لو التحويل من payment_pending لـ pending → نأكد الدفع
-        if (oldStatus === "payment_pending" && newStatus === "pending") {
-            try {
-                await client.rpc("confirm_instapay_payment", {
-                    p_order_id: orderId
-                });
-                showToast("تم تأكيد استلام الدفع ✅");
-            } catch (e) {
-                console.warn("Confirm payment failed:", e);
-            }
-        }
-
-
-        // ✅ خصم المخزون عند الشحن العادي
-        if (newStatus === "shipped" && oldStatus !== "shipped") {
-            try {
-                await client.rpc("process_order_shipped", {
-                    p_order_id: orderId
-                });
-                showToast("تم خصم الكميات من المخزون ✅");
-            } catch (e) {
-                console.warn("Stock deduction failed:", e);
-                showToast("⚠️ فشل خصم المخزون");
-            }
-        }
-
         // ✅ شحن بديل الاستبدال → خصم مخزون المنتج الجديد
         if (newStatus === "exchange_shipped" && oldStatus !== "exchange_shipped") {
-            try {
-                await client.rpc("process_exchange_shipped", {
-                    p_order_id: orderId
-                });
-                showToast("تم خصم مخزون البديل ✅");
-            } catch (e) {
-                console.warn("Exchange ship deduction failed:", e);
-                showToast("⚠️ فشل خصم مخزون البديل");
+            const stockError = await runStockStep("process_exchange_shipped", orderId);
+            if (stockError) {
+                await revertStatusChange(client, order, oldStatus, currentHistory);
+                showToast("⚠️ لم يتم شحن البديل: " + stockError + " (رجعت الحالة زي ما كانت)", true);
+                renderAdminOrders();
+                return false;
             }
+            showToast("تم خصم مخزون البديل ✅");
         }
-
 
         // ✅ استرجاع المنتج → نرجّع المخزون + نسجّل حركة return
         if (newStatus === "return_received" && oldStatus !== "return_received") {
-            try {
-                await client.rpc("process_return_received", {
-                    p_order_id: orderId
-                });
-                showToast("تم إرجاع المنتجات للمخزون ✅");
-            } catch (e) {
-                console.warn("Process return failed:", e);
-                showToast("⚠️ فشل إرجاع المخزون");
+            const stockError = await runStockStep("process_return_received", orderId);
+            if (stockError) {
+                await revertStatusChange(client, order, oldStatus, currentHistory);
+                showToast("⚠️ لم يتم تسجيل استلام المرتجع: " + stockError + " (رجعت الحالة زي ما كانت)", true);
+                renderAdminOrders();
+                return false;
             }
+            showToast("تم إرجاع المنتجات للمخزون ✅");
         }
 
         // ✅ تحرير الحجز عند الإلغاء فقط (مش refunded لأنها بتيجي بعد return_received)
         if (newStatus === "cancelled" && oldStatus !== newStatus) {
-            try {
-                await client.rpc("release_order_stock", {
-                    p_order_id: orderId
-                });
-            } catch (e) {
-                console.warn("Release stock failed:", e);
+            const releaseError = await runStockStep("release_order_stock", orderId);
+            if (releaseError) {
+                showToast("⚠️ تم إلغاء الطلب لكن فشل تحرير الحجز: " + releaseError, true);
             }
         }
 
         renderAdminOrders();
         updateDashboard();
         await loadAdminProducts();
+        return true;
     } catch (error) {
         console.error("Update Order Status Error:", error);
         alert("فشل تحديث حالة الطلب:\n\n" + error.message);
         renderAdminOrders();
+        return false;
+    }
+}
+
+// نادي دالة مخزون في قاعدة البيانات وارجع رسالة الخطأ (أو null لو نجحت)
+async function runStockStep(rpcName, orderId) {
+    const client = getSupabaseClient();
+    try {
+        const { error } = await client.rpc(rpcName, { p_order_id: orderId });
+        if (error) {
+            console.warn(rpcName + " failed:", error);
+            return error.message || "فشل";
+        }
+        return null;
+    } catch (e) {
+        console.warn(rpcName + " failed:", e);
+        return (e && e.message) || "فشل";
+    }
+}
+
+// رجّع حالة الطلب وسجله زي ما كانوا لو خطوة المخزون فشلت بعد تغيير الحالة
+async function revertStatusChange(client, order, oldStatus, oldHistory) {
+    try {
+        const { error } = await client
+            .from("orders")
+            .update({
+                status: oldStatus,
+                status_history: oldHistory,
+                updated_at: new Date().toISOString()
+            })
+            .eq("id", order.id);
+        if (error) throw error;
+        order.status = oldStatus;
+        order.status_history = oldHistory;
+    } catch (e) {
+        console.warn("Revert status failed:", e);
+        showToast("⚠️ فشل رجوع الحالة، راجع الطلب #" + order.id, true);
     }
 }
 
@@ -9682,7 +9739,6 @@ async function confirmShipOrder() {
     await applyStatusChange(orderId, "shipped", null, null);
 
     closeShipConfirmModal();
-    showToast("تم شحن الطلب بنجاح ✅");
 }
 
 window.openShipConfirmModal = openShipConfirmModal;
