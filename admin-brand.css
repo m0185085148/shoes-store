@@ -153,3 +153,11 @@ body .sidebar .nav-item.active .tab-badge,body .sidebar .nav-item.active .tab-ba
 [style*="#8b5cf6"]{color:#1F8A8A !important}
 [style*="#7c3aed"]{color:#14213D !important}
 [style*="background:#f3e8ff"],[style*="background: #f3e8ff"]{background:#E3F1F1 !important}
+
+/* round 10: order modal history header. The generic navy button rule for #orderModal also hit this collapsible header, leaving dark text on navy. Keep it cream with navy text. */
+#orderModal .modal-content .od-collapsible-header{background:var(--st-cream-2)!important;color:var(--st-navy)!important;border:0!important;border-radius:0!important}
+#orderModal .modal-content .od-collapsible-header:hover,#orderModal .modal-content .od-collapsible.open .od-collapsible-header{background:#EFEBE1!important}
+#orderModal .modal-content .od-collapsible.open .od-collapsible-header{border-bottom:1px solid var(--st-line)!important}
+#orderModal .modal-content .od-collapsible-title,#orderModal .modal-content .od-collapsible-title span{color:var(--st-navy)!important}
+#orderModal .modal-content .od-collapsible-title i,#orderModal .modal-content .od-collapsible-arrow{color:var(--st-teal)!important}
+#orderModal .modal-content .od-collapsible-count{background:#fff!important;color:var(--st-navy)!important;border:1px solid var(--st-line)}
