@@ -11453,9 +11453,9 @@ function renderDashboardSalesChart() {
 
     // ✅ Gradient للتعبئة
     const gradient = ctx.createLinearGradient(0, 0, 0, 280);
-    gradient.addColorStop(0, "rgba(139, 92, 246, 0.35)");
-    gradient.addColorStop(0.5, "rgba(139, 92, 246, 0.15)");
-    gradient.addColorStop(1, "rgba(139, 92, 246, 0)");
+    gradient.addColorStop(0, "rgba(31, 138, 138, 0.28)");
+    gradient.addColorStop(0.5, "rgba(31, 138, 138, 0.12)");
+    gradient.addColorStop(1, "rgba(31, 138, 138, 0)");
 
     // ✅ نرسم
     dashboardSalesChart = new Chart(ctx, {
@@ -11465,17 +11465,17 @@ function renderDashboardSalesChart() {
             datasets: [{
                 label: "المبيعات (ج)",
                 data: values,
-                borderColor: "#8b5cf6",
+                borderColor: "#1F8A8A",
                 backgroundColor: gradient,
                 borderWidth: 3,
                 fill: true,
                 tension: 0.4,
                 pointRadius: 4,
-                pointBackgroundColor: "#8b5cf6",
+                pointBackgroundColor: "#1F8A8A",
                 pointBorderColor: "#fff",
                 pointBorderWidth: 2,
                 pointHoverRadius: 7,
-                pointHoverBackgroundColor: "#7c3aed",
+                pointHoverBackgroundColor: "#14213D",
                 pointHoverBorderColor: "#fff",
                 pointHoverBorderWidth: 3
             }]
@@ -11492,7 +11492,7 @@ function renderDashboardSalesChart() {
                     display: false
                 },
                 tooltip: {
-                    backgroundColor: "#111827",
+                    backgroundColor: "#14213D",
                     titleColor: "#fff",
                     bodyColor: "#e5e7eb",
                     titleFont: {
