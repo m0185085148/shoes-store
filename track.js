@@ -385,6 +385,23 @@ function renderResult(order) {
     badge.style.background = statusInfo.badgeBg;
     badge.style.color = statusInfo.badgeColor;
 
+    // ===== PAYMENT PENDING NOTE =====
+    // رسالة الدفع بصيغة هادية، صفحة التتبّع بس (مش على صفحات المنتجات).
+    const payNote = $("trackPayNote");
+    if (payNote) {
+        if (order.status === "payment_pending") {
+            payNote.style.display = "flex";
+            payNote.innerHTML =
+                `<i class="fa-solid fa-circle-info"></i>` +
+                `<p>طلبك <bdi>#${escapeHTML(String(order.id))}</bdi> بانتظار تأكيد الدفع. ` +
+                `لو حوّلت بالفعل، شكرًا ليك، تأكيد الاستلام بيتم بعد مراجعة التحويل. ` +
+                `ولو لسه، تفاصيل الدفع هنا.</p>`;
+        } else {
+            payNote.style.display = "none";
+            payNote.innerHTML = "";
+        }
+    }
+
     // ===== STEPS =====
     renderTrackSteps(order);
 
