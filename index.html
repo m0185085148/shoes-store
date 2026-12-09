@@ -294,6 +294,23 @@
     <p>رقم طلبك: <strong id="successOrderId">-</strong></p>
     <p class="success-note">سيتم التواصل معك قريباً لتأكيد الطلب.</p>
 
+    <!-- ✅ أدوات الطلب: نسخ الرقم، نسخ رابط التتبّع، إرسال التفاصيل على واتساب -->
+    <div class="success-tools">
+      <button type="button" class="success-tool-btn" onclick="copySuccessOrderNumber(this)">
+        <i class="fa-solid fa-copy"></i>
+        نسخ رقم الطلب
+      </button>
+      <button type="button" class="success-tool-btn" onclick="copySuccessTrackLink(this)">
+        <i class="fa-solid fa-link"></i>
+        نسخ رابط التتبّع
+      </button>
+      <a class="success-tool-btn success-tool-wa" id="successWhatsappBtn"
+         href="https://wa.me/201120915594" target="_blank" rel="noopener">
+        <i class="fa-brands fa-whatsapp"></i>
+        ابعت تفاصيل طلبي على واتساب
+      </a>
+    </div>
+
     <!-- ✅ زر تتبع الطلب -->
     <a id="trackOrderLink" href="track.html" style="
       display:flex;align-items:center;justify-content:center;gap:8px;
