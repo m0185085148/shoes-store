@@ -1233,6 +1233,16 @@ async function submitOrder(event) {
                 `track.html?id=${data.id}&phone=${encodeURIComponent(phone)}`;
         }
 
+        // ✅ زر واتساب: رسالة جاهزة فيها رقم الطلب ورابط التتبّع
+        const waBtn = $('successWhatsappBtn');
+        if (waBtn) {
+            const trackUrl =
+                `${location.origin}/track.html?id=${data.id}&phone=${encodeURIComponent(phone)}`;
+            waBtn.href = `https://wa.me/201120915594?text=${encodeURIComponent(
+                `مرحباً، عايز أتابع طلبي #${data.id}\n${trackUrl}`
+            )}`;
+        }
+
         const accountPrompt = $('successAccountPrompt');
         if (accountPrompt) {
             accountPrompt.style.display = currentCustomer ? 'none' : 'block';
@@ -1544,83 +1554,95 @@ function copyToClipboard(text, btnEl) {
 }
 
 window.copyToClipboard = copyToClipboard;
+
+// ========================================
+// SUCCESS MODAL: COPY ORDER NUMBER / TRACK LINK
+// ========================================
+
+function flashCopied(btnEl, ok) {
+    if (!btnEl) return;
+    btnEl.classList.toggle('copied', !!ok);
+    setTimeout(() => btnEl.classList.remove('copied'), 1600);
+}
+
+function copyTextSafe(text, onDone, onFail) {
+    const fallback = () => {
+        if (legacyCopy(text)) {
+            onDone();
+        } else if (onFail) {
+            onFail();
+        }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone).catch(fallback);
+        return;
+    }
+    fallback();
+}
+
+function legacyCopy(text) {
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+    } catch (e) {
+        return false;
+    }
+}
+
+function copySuccessOrderNumber(btnEl) {
+    const raw = ($('successOrderId')?.textContent || '').replace('#', '').trim();
+    if (!raw || raw === '-') {
+        showToast('⚠️ رقم الطلب لسه مش ظاهر');
+        return;
+    }
+    copyTextSafe(raw, () => {
+        flashCopied(btnEl, true);
+        showToast('تم نسخ رقم الطلب ✅');
+    }, () => prompt('انسخ رقم الطلب:', raw));
+}
+
+function copySuccessTrackLink(btnEl) {
+    const url = $('trackOrderLink')?.href || '';
+    if (!url) {
+        showToast('⚠️ رابط التتبّع لسه مش جاهز');
+        return;
+    }
+    copyTextSafe(url, () => {
+        flashCopied(btnEl, true);
+        showToast('تم نسخ رابط التتبّع ✅');
+    }, () => prompt('انسخ رابط التتبّع:', url));
+}
+
+window.copySuccessOrderNumber = copySuccessOrderNumber;
+window.copySuccessTrackLink = copySuccessTrackLink;
 // ========================================
 // PENDING INSTAPAY BANNER
 // ========================================
 
+// رسالة "بانتظار تأكيد الدفع" بقت في صفحة تتبّع الطلب بس (بصيغة أهدى)،
+// فمفيش بانر بيتعرض على صفحات المنتجات. هنا بننضّف بس أي بيانات قديمة.
 async function checkPendingInstapay() {
     try {
         const raw = localStorage.getItem('pendingInstapayOrder');
         if (!raw) return;
 
         const data = JSON.parse(raw);
-        if (!data || !data.orderId) {
+        if (!data || !data.orderId ||
+            Date.now() - Number(data.savedAt || 0) > 24 * 60 * 60 * 1000) {
             localStorage.removeItem('pendingInstapayOrder');
-            return;
         }
-
-        // ✅ نتجاهل الطلبات الأقدم من 24 ساعة
-        if (Date.now() - data.savedAt > 24 * 60 * 60 * 1000) {
-            localStorage.removeItem('pendingInstapayOrder');
-            return;
-        }
-
-        // ✅ نتأكد إن الطلب لسه موجود في الداتابيز ولسه payment_pending
-        if (!supabaseClient) return;
-
-        // يتحقق من الطلب برقم الطلب + الموبايل (نفس دالة التتبع) بدل قراءة جدول الطلبات مباشرة
-        const { data: order, error } = await supabaseClient
-            .rpc("get_order_by_tracking", {
-                p_order_id: Number(data.orderId),
-                p_phone: String(data.phone || "")
-            });
-
-        // ✅ لو الطلب اتمسح أو حالته اتغيرت → امسح البانر
-        if (error || !order || order.status !== "payment_pending") {
-            localStorage.removeItem('pendingInstapayOrder');
-            return;
-        }
-
-        // ✅ نعرض البانر
-        showInstapayBanner(data);
     } catch (e) {
-        console.warn("Check pending instapay error:", e);
+        localStorage.removeItem('pendingInstapayOrder');
     }
 }
-
-function showInstapayBanner(data) {
-    // شيل أي بانر قديم
-    document.getElementById('instapayPendingBanner')?.remove();
-
-    const banner = document.createElement('div');
-    banner.id = 'instapayPendingBanner';
-    banner.className = 'instapay-pending-banner';
-
-    banner.innerHTML = `
-        <i class="fa-solid fa-mobile-screen"></i>
-        <div style="flex:1;">
-            <strong>لسه محتاج تحوّل ${formatPrice(data.total)} ج للطلب #${data.orderId}</strong>
-            <small>اضغط هنا لتعليمات إنستاباي</small>
-        </div>
-        <button type="button" class="instapay-pending-close" onclick="hideInstapayBanner(event)">
-            <i class="fa-solid fa-xmark"></i>
-        </button>
-    `;
-
-    banner.addEventListener('click', (e) => {
-        if (e.target.closest('.instapay-pending-close')) return;
-        window.location.href = `track.html?id=${data.orderId}&phone=${encodeURIComponent(data.phone)}`;
-    });
-
-    document.body.appendChild(banner);
-}
-
-function hideInstapayBanner(e) {
-    e.stopPropagation();
-    document.getElementById('instapayPendingBanner')?.remove();
-}
-
-window.hideInstapayBanner = hideInstapayBanner;
 // ========================================
 // PRODUCT REVIEWS (CUSTOMER SIDE)
 // ========================================
