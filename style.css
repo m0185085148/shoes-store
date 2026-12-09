@@ -2669,3 +2669,29 @@ img{max-width:100%;display:block}
     color: #94a3b8;
     font-size: 14px;
 }
+/* ===== SUCCESS MODAL: ORDER TOOLS ===== */
+.success-tools{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin:2px 0 4px;
+}
+.success-tool-btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:11px 12px;border-radius:12px;
+    border:1px solid #e5e7eb;background:#f8fafc;color:#111;
+    font-size:13px;font-weight:700;line-height:1.4;
+    cursor:pointer;text-decoration:none;font-family:inherit;
+    transition:all .2s ease;
+}
+.success-tool-btn i{font-size:13px}
+.success-tool-btn:hover{background:#eef2f7;border-color:#cbd5e1}
+.success-tool-btn.copied{background:#dcfce7;border-color:#86efac;color:#15803d}
+.success-tool-wa{
+    grid-column:1 / -1;
+    background:#f0fdf4;border-color:#bbf7d0;color:#15803d;
+}
+.success-tool-wa:hover{background:#dcfce7;border-color:#86efac}
+@media(max-width:420px){
+    .success-tools{grid-template-columns:1fr}
+}
