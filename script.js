@@ -1233,13 +1233,11 @@ async function submitOrder(event) {
                 `track.html?id=${data.id}&phone=${encodeURIComponent(phone)}`;
         }
 
-        // ✅ زر واتساب: رسالة جاهزة فيها رقم الطلب ورابط التتبّع
+        // ✅ زر واتساب: رقم الطلب ورابط تتبّع من غير أي بيانات شخصية
         const waBtn = $('successWhatsappBtn');
         if (waBtn) {
-            const trackUrl =
-                `${location.origin}/track.html?id=${data.id}&phone=${encodeURIComponent(phone)}`;
             waBtn.href = `https://wa.me/201120915594?text=${encodeURIComponent(
-                `مرحباً، عايز أتابع طلبي #${data.id}\n${trackUrl}`
+                `مرحباً، عايز أتابع طلبي #${data.id}\n${shareTrackUrl(data.id)}`
             )}`;
         }
 
@@ -1609,12 +1607,19 @@ function copySuccessOrderNumber(btnEl) {
     }, () => prompt('انسخ رقم الطلب:', raw));
 }
 
+// رابط التتبّع اللي بيتنسخ أو يتبعت: رقم الطلب بس، من غير تليفون
+// ولا أي بيانات شخصية. صفحة التتبّع بتطلب رقم الهاتف من صاحب الطلب.
+function shareTrackUrl(orderId) {
+    return `${location.origin}/track.html?id=${encodeURIComponent(orderId)}`;
+}
+
 function copySuccessTrackLink(btnEl) {
-    const url = $('trackOrderLink')?.href || '';
-    if (!url) {
-        showToast('⚠️ رابط التتبّع لسه مش جاهز');
+    const raw = ($('successOrderId')?.textContent || '').replace('#', '').trim();
+    if (!raw || raw === '-') {
+        showToast('⚠️ رقم الطلب لسه مش ظاهر');
         return;
     }
+    const url = shareTrackUrl(raw);
     copyTextSafe(url, () => {
         flashCopied(btnEl, true);
         showToast('تم نسخ رابط التتبّع ✅');
@@ -1623,6 +1628,7 @@ function copySuccessTrackLink(btnEl) {
 
 window.copySuccessOrderNumber = copySuccessOrderNumber;
 window.copySuccessTrackLink = copySuccessTrackLink;
+window.shareTrackUrl = shareTrackUrl;
 // ========================================
 // PENDING INSTAPAY BANNER
 // ========================================
